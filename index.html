@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Midnight Meter Capture</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
@@ -24,21 +25,19 @@
     .badge-ok { background: #dcfce7; color: #166534; }
     .badge-wait { background: #fef3c7; color: #92400e; }
     .thumb { width: 100%; max-height: 190px; object-fit: contain; background: #0f172a; border-radius: 8px; margin: 8px 0; }
+    .auto-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-top: 8px; }
+    .auto-num { font-size: 20px; font-weight: 800; color: #0f172a; direction: ltr; text-align: left; font-family: monospace; }
     .btn { width: 100%; border: none; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
     .btn-primary { background: #0284c7; color: #fff; }
     .btn-green { background: #16a34a; color: #fff; }
-    .btn-dark { background: #0f172a; color: #fff; }
     .btn-outline { background: #fff; border: 1px solid #0284c7; color: #0284c7; }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    input[type="text"], input[type="number"], input[type="password"] {
-      width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 17px; margin-top: 6px;
-    }
     .preview-box { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; direction: ltr; text-align: left; max-height: 280px; overflow: auto; }
     .warn-text { color: #b45309; font-size: 12px; font-weight: 700; margin-top: 6px; }
     .progress { font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
     .hidden { display: none; }
     label.cam-label { display: block; text-align: center; background: #0284c7; color: #fff; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 8px; }
     input.cam-input { display: none; }
+    input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 17px; margin-top: 6px; direction: ltr; text-align: left; }
   </style>
 </head>
 <body>
@@ -55,27 +54,17 @@
 </div>
 
 <div class="container">
-  <!-- المرحلة 1: التصوير أوفلاين -->
   <section id="secCapture">
     <div class="progress" id="captureProgress"></div>
     <div id="captureList"></div>
-    <button class="btn btn-primary" onclick="switchTab('review')">الانتقال إلى المراجعة والتحقق</button>
+    <button class="btn btn-primary" onclick="switchTab('review')">الانتقال إلى المراجعة</button>
   </section>
 
-  <!-- المرحلة 2: المراجعة واستخراج الأرقام -->
   <section id="secReview" class="hidden">
-    <div class="card">
-      <div class="title">إعداد استخراج الأرقام (عند وجود شبكة)</div>
-      <div class="meta">يُحفظ مفتاح API محلياً في جوالك فقط، أو يمكنك إدخال الأرقام يدوياً بدون مفتاح.</div>
-      <input type="password" id="apiKeyInput" placeholder="ألصق مفتاح Gemini API هنا (اختياري)" onchange="saveApiKey(this.value)" />
-      <button class="btn btn-dark" id="btnRunOcr" onclick="runOcrAll()">استخراج الأرقام للصور بالذكاء الاصطناعي</button>
-      <div id="ocrStatus" class="meta" style="margin-top:6px;"></div>
-    </div>
     <div id="reviewList"></div>
     <button class="btn btn-primary" onclick="switchTab('export')">الانتقال إلى التصدير</button>
   </section>
 
-  <!-- المرحلة 3: التصدير إلى Drive -->
   <section id="secExport" class="hidden">
     <div class="card">
       <div class="title">معاينة ملف القراءات النصي</div>
@@ -89,10 +78,8 @@
 </div>
 
 <script>
-  const STORAGE_KEY = 'MIDNIGHT_METER_WEB_V1';
-  const API_KEY_STORAGE = 'MIDNIGHT_GEMINI_API_KEY';
+  const STORAGE_KEY = 'MIDNIGHT_METER_WEB_V2';
 
-  // عدّل هذه القائمة بأسماء عدادات محطتك الفعلية
   const DEFAULT_METERS = [
     { id: 'UNIT_01_MW', name: 'إنتاج الوحدة 1', unit: 'MWh', prev: 1200 },
     { id: 'UNIT_02_MW', name: 'إنتاج الوحدة 2', unit: 'MWh', prev: 1150 },
@@ -114,6 +101,7 @@
         photoDataUrl: '',
         capturedAt: '',
         reading: '',
+        ocrStatus: '',
         status: 'pending'
       }))
     };
@@ -133,16 +121,12 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     } catch (e) {
-      alert('الذاكرة المحلية ممتلئة بسبب حجم الصور. صدّر الجلسة الحالية أو ابدأ جلسة جديدة.');
+      alert('الذاكرة المحلية ممتلئة بسبب الصور. صدّر الجلسة أو ابدأ جلسة جديدة.');
     }
   }
 
-  function saveApiKey(val) {
-    localStorage.setItem(API_KEY_STORAGE, val.trim());
-  }
-
   function resetSession() {
-    if (!confirm('هل تريد مسح صور وقراءات الجلسة الحالية وبدء جلسة جديدة؟')) return;
+    if (!confirm('مسح الجلسة الحالية وبدء جلسة جديدة؟')) return;
     localStorage.removeItem(STORAGE_KEY);
     session = createFreshSession();
     renderAll();
@@ -163,7 +147,7 @@
     if (tab === 'capture') renderCapture();
   }
 
-  function compressImage(file, maxWidth = 1024, quality = 0.72) {
+  function compressImage(file, maxWidth = 1024, quality = 0.75) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = ev => {
@@ -189,17 +173,47 @@
     });
   }
 
+  async function autoExtractDigits(dataUrl) {
+    if (!window.Tesseract) return '';
+    const result = await window.Tesseract.recognize(dataUrl, 'eng', {
+      tessedit_char_whitelist: '0123456789.'
+    });
+    const text = (result && result.data && result.data.text) || '';
+    const matches = text.match(/\d+(?:\.\d+)?/g);
+    if (!matches || !matches.length) return '';
+    matches.sort((a, b) => b.length - a.length);
+    return matches[0];
+  }
+
   async function handlePhotoSelected(index, input) {
     const file = input.files && input.files[0];
     if (!file) return;
+
+    const item = session.items[index];
     try {
       const dataUrl = await compressImage(file);
       const now = new Date();
       const pad = n => String(n).padStart(2, '0');
-      const ts = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-      session.items[index].photoDataUrl = dataUrl;
-      session.items[index].capturedAt = ts;
-      if (session.items[index].status === 'pending') session.items[index].status = 'captured';
+      item.photoDataUrl = dataUrl;
+      item.capturedAt = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      item.ocrStatus = 'جاري قراءة الرقم تلقائياً...';
+      item.status = 'captured';
+      saveSession();
+      renderCapture();
+
+      try {
+        const num = await autoExtractDigits(dataUrl);
+        if (num) {
+          item.reading = num;
+          item.ocrStatus = 'تم الاستخراج تلقائياً — إذا فيه خطأ أعد التصوير';
+          item.status = 'verified';
+        } else {
+          item.ocrStatus = 'لم يلتقط رقماً واضحاً — أعد التصوير';
+        }
+      } catch (ocrErr) {
+        item.ocrStatus = 'تعذر القراءة (قد يكون بدون نت لتحميل المحرك أول مرة)';
+      }
+
       saveSession();
       renderCapture();
     } catch (e) {
@@ -209,7 +223,7 @@
 
   function renderCapture() {
     const done = session.items.filter(i => !!i.photoDataUrl).length;
-    document.getElementById('captureProgress').textContent = `تم تصوير: ${done} من ${session.items.length} عداد (يُحفظ أوفلاين)`;
+    document.getElementById('captureProgress').textContent = `تم تصوير: ${done} من ${session.items.length} عداد`;
     const wrap = document.getElementById('captureList');
     wrap.innerHTML = '';
 
@@ -222,13 +236,19 @@
             <div class="title">${item.id} — ${item.name}</div>
             <div class="meta">الوحدة: ${item.unit} ${item.capturedAt ? ' | ' + item.capturedAt : ''}</div>
           </div>
-          <span class="badge ${item.photoDataUrl ? 'badge-ok' : 'badge-wait'}">
-            ${item.photoDataUrl ? 'تم التصوير' : 'بانتظار التصوير'}
+          <span class="badge ${item.reading ? 'badge-ok' : 'badge-wait'}">
+            ${item.reading ? 'مقروء' : (item.photoDataUrl ? 'بانتظار القراءة' : 'لم يُصوّر')}
           </span>
         </div>
         ${item.photoDataUrl ? `<img class="thumb" src="${item.photoDataUrl}" alt="${item.id}" />` : ''}
+        ${item.photoDataUrl ? `
+          <div class="auto-box">
+            <div class="meta">${item.ocrStatus || 'الرقم المستخرج:'}</div>
+            <div class="auto-num">${item.reading || '---'}</div>
+          </div>
+        ` : ''}
         <label class="cam-label">
-          ${item.photoDataUrl ? 'إعادة تصوير العداد' : 'تصوير العداد'}
+          ${item.photoDataUrl ? 'إعادة تصوير (لو الرقم غلط)' : 'تصوير العداد'}
           <input class="cam-input" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(${idx}, this)" />
         </label>
       `;
@@ -246,15 +266,6 @@
     session.items[index].reading = val.trim();
     session.items[index].status = val.trim() ? 'verified' : (session.items[index].photoDataUrl ? 'captured' : 'pending');
     saveSession();
-    const card = document.getElementById(`revCard_${index}`);
-    const warn = document.getElementById(`revWarn_${index}`);
-    if (hasBigJump(session.items[index])) {
-      card.classList.add('warn');
-      warn.classList.remove('hidden');
-    } else {
-      card.classList.remove('warn');
-      warn.classList.add('hidden');
-    }
   }
 
   function renderReview() {
@@ -264,72 +275,15 @@
     session.items.forEach((item, idx) => {
       const jump = hasBigJump(item);
       const div = document.createElement('div');
-      div.id = `revCard_${idx}`;
       div.className = 'card' + (jump ? ' warn' : '');
       div.innerHTML = `
         <div class="title">${item.id} — ${item.name} (${item.unit})</div>
         ${item.photoDataUrl ? `<img class="thumb" src="${item.photoDataUrl}" alt="${item.id}" />` : `<div class="meta" style="margin:6px 0;">لم يتم تصوير هذا العداد بعد.</div>`}
-        <input type="text" inputmode="decimal" placeholder="أدخل أو أكد القراءة" value="${item.reading}" oninput="updateReading(${idx}, this.value)" />
-        <div id="revWarn_${idx}" class="warn-text ${jump ? '' : 'hidden'}">
-          تنبيه: فرق كبير عن القراءة السابقة (${item.prev}) — يرجى التأكد من الصورة.
-        </div>
+        <input type="text" inputmode="decimal" value="${item.reading}" placeholder="الرقم التلقائي" oninput="updateReading(${idx}, this.value)" />
+        <div class="warn-text ${jump ? '' : 'hidden'}">فرق كبير عن السابق (${item.prev}) — راجع الصورة أو أعد تصويرها.</div>
       `;
       wrap.appendChild(div);
     });
-  }
-
-  async function extractSingleOcr(dataUrl, apiKey) {
-    const base64 = dataUrl.split(',')[1];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: 'Extract ONLY the numeric meter reading shown on this digital display (keep decimal point if present). Return nothing else.' },
-            { inlineData: { mimeType: 'image/jpeg', data: base64 } }
-          ]
-        }]
-      })
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    return raw.replace(/[^0-9.]/g, '').trim();
-  }
-
-  async function runOcrAll() {
-    const apiKey = document.getElementById('apiKeyInput').value.trim();
-    const status = document.getElementById('ocrStatus');
-    const btn = document.getElementById('btnRunOcr');
-
-    if (!apiKey) {
-      status.textContent = 'الرجاء إدخال مفتاح Gemini API أولاً، أو اكتب الأرقام يدوياً بالأسفل.';
-      return;
-    }
-
-    btn.disabled = true;
-    let count = 0;
-    for (let i = 0; i < session.items.length; i++) {
-      const item = session.items[i];
-      if (!item.photoDataUrl) continue;
-      status.textContent = `جاري قراءة ${item.id}...`;
-      try {
-        const reading = await extractSingleOcr(item.photoDataUrl, apiKey);
-        if (reading) {
-          item.reading = reading;
-          item.status = 'verified';
-          count++;
-        }
-      } catch (e) {
-        status.textContent = `تعذر استخراج ${item.id} (${e.message}). يمكنك إدخاله يدوياً.`;
-      }
-      saveSession();
-      renderReview();
-    }
-    btn.disabled = false;
-    status.textContent = `اكتمل الاستخراج لـ ${count} صورة. يرجى مراجعة الأرقام مع الصور قبل التصدير.`;
   }
 
   function buildTxtContent() {
@@ -360,7 +314,7 @@
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: fileName });
-        status.textContent = 'تم فتح قائمة المشاركة. اختر Google Drive لحفظ الملف.';
+        status.textContent = 'تم فتح المشاركة — اختر Google Drive.';
         return;
       } catch (e) {
         if (e.name === 'AbortError') return;
@@ -373,22 +327,20 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    status.textContent = `تم تنزيل الملف ${fileName}. يمكنك رفعه الآن إلى Google Drive.`;
+    status.textContent = `تم تنزيل ${fileName}.`;
   }
 
   async function copyTxt() {
-    const content = buildTxtContent();
     try {
-      await navigator.clipboard.writeText(content);
-      document.getElementById('exportStatus').textContent = 'تم نسخ النص إلى الحافظة.';
+      await navigator.clipboard.writeText(buildTxtContent());
+      document.getElementById('exportStatus').textContent = 'تم نسخ النص.';
     } catch (e) {
-      alert('تعذر النسخ التلقائي، يمكنك تحديد النص يدوياً.');
+      alert('تعذر النسخ التلقائي.');
     }
   }
 
   function renderAll() {
     document.getElementById('sessionDate').textContent = session.date;
-    document.getElementById('apiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
     renderCapture();
   }
 
