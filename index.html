@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Midnight Meter Capture</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
+    header { background: #0f172a; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0; font-size: 16px; }
+    .btn-sm { background: #334155; color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 50px; z-index: 9; }
+    .tab { flex: 1; text-align: center; padding: 10px 6px; border-radius: 8px; font-weight: 700; font-size: 14px; border: none; background: transparent; color: #334155; cursor: pointer; }
+    .tab.active { background: #fff; color: #0284c7; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .container { padding: 12px; max-width: 720px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid #cbd5e1; }
+    .card.warn { border-color: #d97706; background: #fffbeb; }
+    .card.done { border-right: 4px solid #16a34a; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .title { font-weight: 700; font-size: 15px; }
+    .meta { font-size: 12px; color: #64748b; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-wait { background: #fef3c7; color: #92400e; }
+    .thumb { width: 100%; max-height: 190px; object-fit: contain; background: #0f172a; border-radius: 8px; margin: 8px 0; }
+    .btn { width: 100%; border: none; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid #0284c7; color: #0284c7; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    input[type="text"], input[type="number"], input[type="password"] {
+      width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 17px; margin-top: 6px;
+    }
+    .preview-box { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; direction: ltr; text-align: left; max-height: 280px; overflow: auto; }
+    .warn-text { color: #b45309; font-size: 12px; font-weight: 700; margin-top: 6px; }
+    .progress { font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    .hidden { display: none; }
+    label.cam-label { display: block; text-align: center; background: #0284c7; color: #fff; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+    input.cam-input { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Midnight Reading (<span id="sessionDate"></span>)</h1>
+  <button class="btn-sm" onclick="resetSession()">جلسة جديدة</button>
+</header>
+
+<div class="tabs">
+  <button class="tab active" id="tabBtnCapture" onclick="switchTab('capture')">1. التصوير</button>
+  <button class="tab" id="tabBtnReview" onclick="switchTab('review')">2. المراجعة</button>
+  <button class="tab" id="tabBtnExport" onclick="switchTab('export')">3. التصدير</button>
+</div>
+
+<div class="container">
+  <!-- المرحلة 1: التصوير أوفلاين -->
+  <section id="secCapture">
+    <div class="progress" id="captureProgress"></div>
+    <div id="captureList"></div>
+    <button class="btn btn-primary" onclick="switchTab('review')">الانتقال إلى المراجعة والتحقق</button>
+  </section>
+
+  <!-- المرحلة 2: المراجعة واستخراج الأرقام -->
+  <section id="secReview" class="hidden">
+    <div class="card">
+      <div class="title">إعداد استخراج الأرقام (عند وجود شبكة)</div>
+      <div class="meta">يُحفظ مفتاح API محلياً في جوالك فقط، أو يمكنك إدخال الأرقام يدوياً بدون مفتاح.</div>
+      <input type="password" id="apiKeyInput" placeholder="ألصق مفتاح Gemini API هنا (اختياري)" onchange="saveApiKey(this.value)" />
+      <button class="btn btn-dark" id="btnRunOcr" onclick="runOcrAll()">استخراج الأرقام للصور بالذكاء الاصطناعي</button>
+      <div id="ocrStatus" class="meta" style="margin-top:6px;"></div>
+    </div>
+    <div id="reviewList"></div>
+    <button class="btn btn-primary" onclick="switchTab('export')">الانتقال إلى التصدير</button>
+  </section>
+
+  <!-- المرحلة 3: التصدير إلى Drive -->
+  <section id="secExport" class="hidden">
+    <div class="card">
+      <div class="title">معاينة ملف القراءات النصي</div>
+      <div class="meta" id="exportFileName" style="margin-bottom:8px;"></div>
+      <div class="preview-box" id="txtPreview"></div>
+      <button class="btn btn-green" onclick="shareOrDownloadTxt()">إرسال / حفظ في Google Drive</button>
+      <button class="btn btn-outline" onclick="copyTxt()">نسخ النص للحافظة</button>
+      <div id="exportStatus" class="meta" style="margin-top:8px; font-weight:700;"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const STORAGE_KEY = 'MIDNIGHT_METER_WEB_V1';
+  const API_KEY_STORAGE = 'MIDNIGHT_GEMINI_API_KEY';
+
+  // عدّل هذه القائمة بأسماء عدادات محطتك الفعلية
+  const DEFAULT_METERS = [
+    { id: 'UNIT_01_MW', name: 'إنتاج الوحدة 1', unit: 'MWh', prev: 1200 },
+    { id: 'UNIT_02_MW', name: 'إنتاج الوحدة 2', unit: 'MWh', prev: 1150 },
+    { id: 'SWG_FEEDER_1', name: 'مغذي السويتش جير 1', unit: 'MWh', prev: 820 },
+    { id: 'FUEL_TANK_1', name: 'خزان الوقود 1', unit: 'L', prev: 45000 }
+  ];
+
+  function getToday() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function createFreshSession() {
+    return {
+      date: getToday(),
+      items: DEFAULT_METERS.map(m => ({
+        ...m,
+        photoDataUrl: '',
+        capturedAt: '',
+        reading: '',
+        status: 'pending'
+      }))
+    };
+  }
+
+  let session = loadSession();
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return createFreshSession();
+  }
+
+  function saveSession() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    } catch (e) {
+      alert('الذاكرة المحلية ممتلئة بسبب حجم الصور. صدّر الجلسة الحالية أو ابدأ جلسة جديدة.');
+    }
+  }
+
+  function saveApiKey(val) {
+    localStorage.setItem(API_KEY_STORAGE, val.trim());
+  }
+
+  function resetSession() {
+    if (!confirm('هل تريد مسح صور وقراءات الجلسة الحالية وبدء جلسة جديدة؟')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    session = createFreshSession();
+    renderAll();
+    switchTab('capture');
+  }
+
+  function switchTab(tab) {
+    document.getElementById('secCapture').classList.toggle('hidden', tab !== 'capture');
+    document.getElementById('secReview').classList.toggle('hidden', tab !== 'review');
+    document.getElementById('secExport').classList.toggle('hidden', tab !== 'export');
+
+    document.getElementById('tabBtnCapture').classList.toggle('active', tab === 'capture');
+    document.getElementById('tabBtnReview').classList.toggle('active', tab === 'review');
+    document.getElementById('tabBtnExport').classList.toggle('active', tab === 'export');
+
+    if (tab === 'export') renderExport();
+    if (tab === 'review') renderReview();
+    if (tab === 'capture') renderCapture();
+  }
+
+  function compressImage(file, maxWidth = 1024, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width, h = img.height;
+          if (w > maxWidth) {
+            h = Math.round(h * (maxWidth / w));
+            w = maxWidth;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handlePhotoSelected(index, input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImage(file);
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const ts = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      session.items[index].photoDataUrl = dataUrl;
+      session.items[index].capturedAt = ts;
+      if (session.items[index].status === 'pending') session.items[index].status = 'captured';
+      saveSession();
+      renderCapture();
+    } catch (e) {
+      alert('تعذر حفظ الصورة، حاول مرة أخرى.');
+    }
+  }
+
+  function renderCapture() {
+    const done = session.items.filter(i => !!i.photoDataUrl).length;
+    document.getElementById('captureProgress').textContent = `تم تصوير: ${done} من ${session.items.length} عداد (يُحفظ أوفلاين)`;
+    const wrap = document.getElementById('captureList');
+    wrap.innerHTML = '';
+
+    session.items.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'card' + (item.photoDataUrl ? ' done' : '');
+      div.innerHTML = `
+        <div class="row">
+          <div>
+            <div class="title">${item.id} — ${item.name}</div>
+            <div class="meta">الوحدة: ${item.unit} ${item.capturedAt ? ' | ' + item.capturedAt : ''}</div>
+          </div>
+          <span class="badge ${item.photoDataUrl ? 'badge-ok' : 'badge-wait'}">
+            ${item.photoDataUrl ? 'تم التصوير' : 'بانتظار التصوير'}
+          </span>
+        </div>
+        ${item.photoDataUrl ? `<img class="thumb" src="${item.photoDataUrl}" alt="${item.id}" />` : ''}
+        <label class="cam-label">
+          ${item.photoDataUrl ? 'إعادة تصوير العداد' : 'تصوير العداد'}
+          <input class="cam-input" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(${idx}, this)" />
+        </label>
+      `;
+      wrap.appendChild(div);
+    });
+  }
+
+  function hasBigJump(item) {
+    const val = Number(item.reading);
+    if (!item.prev || item.reading === '' || Number.isNaN(val)) return false;
+    return Math.abs(val - item.prev) / item.prev > 0.25;
+  }
+
+  function updateReading(index, val) {
+    session.items[index].reading = val.trim();
+    session.items[index].status = val.trim() ? 'verified' : (session.items[index].photoDataUrl ? 'captured' : 'pending');
+    saveSession();
+    const card = document.getElementById(`revCard_${index}`);
+    const warn = document.getElementById(`revWarn_${index}`);
+    if (hasBigJump(session.items[index])) {
+      card.classList.add('warn');
+      warn.classList.remove('hidden');
+    } else {
+      card.classList.remove('warn');
+      warn.classList.add('hidden');
+    }
+  }
+
+  function renderReview() {
+    const wrap = document.getElementById('reviewList');
+    wrap.innerHTML = '';
+
+    session.items.forEach((item, idx) => {
+      const jump = hasBigJump(item);
+      const div = document.createElement('div');
+      div.id = `revCard_${idx}`;
+      div.className = 'card' + (jump ? ' warn' : '');
+      div.innerHTML = `
+        <div class="title">${item.id} — ${item.name} (${item.unit})</div>
+        ${item.photoDataUrl ? `<img class="thumb" src="${item.photoDataUrl}" alt="${item.id}" />` : `<div class="meta" style="margin:6px 0;">لم يتم تصوير هذا العداد بعد.</div>`}
+        <input type="text" inputmode="decimal" placeholder="أدخل أو أكد القراءة" value="${item.reading}" oninput="updateReading(${idx}, this.value)" />
+        <div id="revWarn_${idx}" class="warn-text ${jump ? '' : 'hidden'}">
+          تنبيه: فرق كبير عن القراءة السابقة (${item.prev}) — يرجى التأكد من الصورة.
+        </div>
+      `;
+      wrap.appendChild(div);
+    });
+  }
+
+  async function extractSingleOcr(dataUrl, apiKey) {
+    const base64 = dataUrl.split(',')[1];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: 'Extract ONLY the numeric meter reading shown on this digital display (keep decimal point if present). Return nothing else.' },
+            { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+          ]
+        }]
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return raw.replace(/[^0-9.]/g, '').trim();
+  }
+
+  async function runOcrAll() {
+    const apiKey = document.getElementById('apiKeyInput').value.trim();
+    const status = document.getElementById('ocrStatus');
+    const btn = document.getElementById('btnRunOcr');
+
+    if (!apiKey) {
+      status.textContent = 'الرجاء إدخال مفتاح Gemini API أولاً، أو اكتب الأرقام يدوياً بالأسفل.';
+      return;
+    }
+
+    btn.disabled = true;
+    let count = 0;
+    for (let i = 0; i < session.items.length; i++) {
+      const item = session.items[i];
+      if (!item.photoDataUrl) continue;
+      status.textContent = `جاري قراءة ${item.id}...`;
+      try {
+        const reading = await extractSingleOcr(item.photoDataUrl, apiKey);
+        if (reading) {
+          item.reading = reading;
+          item.status = 'verified';
+          count++;
+        }
+      } catch (e) {
+        status.textContent = `تعذر استخراج ${item.id} (${e.message}). يمكنك إدخاله يدوياً.`;
+      }
+      saveSession();
+      renderReview();
+    }
+    btn.disabled = false;
+    status.textContent = `اكتمل الاستخراج لـ ${count} صورة. يرجى مراجعة الأرقام مع الصور قبل التصدير.`;
+  }
+
+  function buildTxtContent() {
+    return session.items.map(item => {
+      const val = (item.reading || '').trim();
+      const ts = item.capturedAt || '';
+      const flag = item.status === 'verified' ? 'OK' : 'REVIEW';
+      return `${item.id};${val};${ts};${flag}`;
+    }).join('\n');
+  }
+
+  function getExportFileName() {
+    return `Midnight_${session.date}.txt`;
+  }
+
+  function renderExport() {
+    document.getElementById('exportFileName').textContent = `اسم الملف: ${getExportFileName()}`;
+    document.getElementById('txtPreview').textContent = buildTxtContent();
+  }
+
+  async function shareOrDownloadTxt() {
+    const content = buildTxtContent();
+    const fileName = getExportFileName();
+    const status = document.getElementById('exportStatus');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const file = new File([blob], fileName, { type: 'text/plain' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: fileName });
+        status.textContent = 'تم فتح قائمة المشاركة. اختر Google Drive لحفظ الملف.';
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+      }
+    }
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    status.textContent = `تم تنزيل الملف ${fileName}. يمكنك رفعه الآن إلى Google Drive.`;
+  }
+
+  async function copyTxt() {
+    const content = buildTxtContent();
+    try {
+      await navigator.clipboard.writeText(content);
+      document.getElementById('exportStatus').textContent = 'تم نسخ النص إلى الحافظة.';
+    } catch (e) {
+      alert('تعذر النسخ التلقائي، يمكنك تحديد النص يدوياً.');
+    }
+  }
+
+  function renderAll() {
+    document.getElementById('sessionDate').textContent = session.date;
+    document.getElementById('apiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
+    renderCapture();
+  }
+
+  renderAll();
+</script>
+</body>
+</html>
