@@ -6,11 +6,11 @@
   <title>Midnight Meter Capture</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 50px; }
-    header { background: #0f172a; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 20; gap: 8px; }
-    header h1 { margin: 0; font-size: 14px; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 56px; }
+    header { background: #0f172a; color: #fff; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 20; gap: 6px; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 13px; }
     .btn-sm { background: #334155; color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
-    .tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 46px; z-index: 19; }
+    .tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 44px; z-index: 19; }
     .tab { flex: 1; text-align: center; padding: 10px 4px; border-radius: 8px; font-weight: 700; font-size: 13px; border: none; background: transparent; color: #334155; cursor: pointer; }
     .tab.active { background: #fff; color: #0284c7; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
     .container { padding: 12px; max-width: 780px; margin: 0 auto; }
@@ -88,31 +88,38 @@
       width: 100%; padding: 10px; border: 1px solid #94a3b8; border-radius: 8px;
       font-size: 16px; margin-top: 6px; direction: ltr; text-align: left;
     }
+    .op-input {
+      width: 120px; padding: 5px 8px; border-radius: 6px; border: 1px solid #475569;
+      background: #1e293b; color: #fff; font-size: 12px; direction: ltr; text-align: left;
+    }
     .btn { width: 100%; border: none; border-radius: 8px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
     .btn-primary { background: #0284c7; color: #fff; }
     .btn-green { background: #16a34a; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
     .btn-outline { background: #fff; border: 1px solid #0284c7; color: #0284c7; }
     .preview-box {
       background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px;
       font-family: monospace; font-size: 12px; white-space: pre-wrap; direction: ltr; text-align: left;
-      max-height: 320px; overflow: auto;
+      max-height: 280px; overflow: auto;
     }
     .progress { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
     .hidden { display: none; }
     .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid #cbd5e1; }
     .inline-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
     .inline-actions > * { flex: 1 1 45%; margin-top: 0 !important; }
-    .toggle-pill { font-size: 12px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 99px; padding: 5px 10px; font-weight: 700; cursor: pointer; }
+    .toggle-pill { font-size: 11px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 99px; padding: 5px 9px; font-weight: 700; cursor: pointer; }
     .toggle-pill.on { background: #dcfce7; color: #166534; }
     .meta { font-size: 11px; color: #64748b; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>Midnight Reading (<span id="sessionDate"></span>)</h1>
-  <div style="display:flex; gap:6px;">
-    <button class="toggle-pill on" id="autoSaveGalleryBtn" onclick="toggleAutoGallery()">نسخة الاستوديو: تشغيل</button>
+  <h1>Midnight (<span id="sessionDate"></span>)</h1>
+  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+    <input class="op-input" id="operatorInput" type="text" placeholder="اسم المشغل" oninput="saveOperator(this.value)" />
+    <button class="toggle-pill on" id="autoSaveGalleryBtn" onclick="toggleAutoGallery()">الاستوديو: تشغيل</button>
     <button class="btn-sm" onclick="resetSession()">جلسة جديدة</button>
   </div>
 </header>
@@ -120,7 +127,7 @@
 <div class="tabs">
   <button class="tab active" id="tabBtnCapture" onclick="switchTab('capture')">1. التصوير</button>
   <button class="tab" id="tabBtnControl" onclick="switchTab('control')">2. الكنترول</button>
-  <button class="tab" id="tabBtnExport" onclick="switchTab('export')">3. التصدير</button>
+  <button class="tab" id="tabBtnExport" onclick="switchTab('export')">3. التصدير والدمج</button>
 </div>
 
 <div class="container">
@@ -172,16 +179,34 @@
       <input type="password" id="apiKeyInput" placeholder="ألصق مفتاح Gemini API (اختياري)" oninput="saveApiKey(this.value)" />
     </div>
 
-    <button class="btn btn-primary" onclick="switchTab('export')">الانتقال إلى التصدير</button>
+    <button class="btn btn-primary" onclick="switchTab('export')">الانتقال إلى التصدير والدمج</button>
   </section>
 
-  <!-- 3. EXPORT -->
+  <!-- 3. EXPORT & MERGE -->
   <section id="secExport" class="hidden">
+    <div class="card">
+      <div class="title" style="font-weight:700;">مشاركة ودمج ملفات الفريق (JSON عبر الواتساب)</div>
+      <div class="meta" style="margin-top:4px;">كل مشغل يصدّر ملفه باسم تلقائي حسب النطاق والوقت، وفي الكنترول يُدمج فوق الجلسة الحالية بدون مسح بقية الوحدات.</div>
+      <div class="meta" id="autoJsonName" style="margin-top:6px; font-weight:700; color:#0f172a; direction:ltr; text-align:left;"></div>
+      <div class="inline-actions">
+        <button class="btn btn-dark" onclick="exportSessionJson()">تصدير جلسة للواتساب (JSON)</button>
+        <label class="cam-btn" style="background:#0284c7; margin-top:0;">
+          دمج ملف زميل (JSON)
+          <input type="file" accept=".json,application/json" style="display:none;" onchange="importAndMergeJson(this)" />
+        </label>
+      </div>
+      <label class="meta" style="display:flex; align-items:center; gap:6px; margin-top:8px; cursor:pointer;">
+        <input type="checkbox" id="askOnConflictChk" />
+        اسألني عند تعارض نفس العداد (الافتراضي: الأحدث وقتاً يفوز تلقائياً)
+      </label>
+      <div id="mergeStatus" class="meta" style="margin-top:6px; font-weight:700; color:#166534;"></div>
+    </div>
+
     <div class="card">
       <div class="title" style="font-weight:700;">معاينة ملف القراءات النصي</div>
       <div class="meta" id="exportFileName" style="margin-bottom:8px;"></div>
       <div class="preview-box" id="txtPreview"></div>
-      <button class="btn btn-green" onclick="shareOrDownloadTxt()">إرسال / حفظ في Google Drive</button>
+      <button class="btn btn-green" onclick="shareOrDownloadTxt()">إرسال / حفظ TXT (Google Drive)</button>
       <button class="btn btn-outline" onclick="copyTxt()">نسخ النص للحافظة</button>
       <div id="exportStatus" class="meta" style="margin-top:8px; font-weight:700;"></div>
     </div>
@@ -189,9 +214,10 @@
 </div>
 
 <script>
-  const STORAGE_KEY = 'MIDNIGHT_METER_ORGANIZED_V4';
+  const STORAGE_KEY = 'MIDNIGHT_METER_ORGANIZED_V5';
   const API_KEY_STORAGE = 'MIDNIGHT_GEMINI_API_KEY';
   const AUTO_GALLERY_KEY = 'MIDNIGHT_AUTO_GALLERY';
+  const OPERATOR_KEY = 'MIDNIGHT_OPERATOR_NAME';
 
   const TYPE_ORDER = {
     'Distillate Flowmeter': 1,
@@ -394,9 +420,15 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
+  function getTimeTag() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}${pad(d.getMinutes())}`;
+  }
+
   function createFreshSession() {
     const data = {};
-    ALL_ITEMS.forEach(m => { data[m.id] = { photoDataUrl: '', capturedAt: '', reading: '', aiStatus: '' }; });
+    ALL_ITEMS.forEach(m => { data[m.id] = { photoDataUrl: '', capturedAt: '', capturedTs: 0, reading: '', aiStatus: '', by: '' }; });
     return { date: getToday(), data };
   }
 
@@ -415,7 +447,9 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.data) {
-          ALL_ITEMS.forEach(m => { if (!parsed.data[m.id]) parsed.data[m.id] = { photoDataUrl: '', capturedAt: '', reading: '', aiStatus: '' }; });
+          ALL_ITEMS.forEach(m => {
+            if (!parsed.data[m.id]) parsed.data[m.id] = { photoDataUrl: '', capturedAt: '', capturedTs: 0, reading: '', aiStatus: '', by: '' };
+          });
           return parsed;
         }
       }
@@ -426,6 +460,14 @@
   function saveSession() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); }
     catch (e) { alert('الذاكرة ممتلئة بسبب الصور. صدّر الجلسة أو ابدأ جلسة جديدة.'); }
+  }
+
+  function getOperator() {
+    try { return (localStorage.getItem(OPERATOR_KEY) || '').trim(); } catch (e) { return ''; }
+  }
+  function saveOperator(val) {
+    try { localStorage.setItem(OPERATOR_KEY, (val || '').trim()); } catch (e) {}
+    updateAutoJsonName();
   }
 
   function getApiKey() { try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; } }
@@ -439,7 +481,7 @@
 
   function updateGalleryBtn() {
     const btn = document.getElementById('autoSaveGalleryBtn');
-    btn.textContent = autoGallery ? 'نسخة الاستوديو: تشغيل' : 'نسخة الاستوديو: إيقاف';
+    btn.textContent = autoGallery ? 'الاستوديو: تشغيل' : 'الاستوديو: إيقاف';
     btn.classList.toggle('on', autoGallery);
   }
 
@@ -491,7 +533,7 @@
     renderCapture();
   }
 
-  function compressImage(file, maxWidth = 1080, quality = 0.72) {
+  function compressImage(file, maxWidth = 1024, quality = 0.68) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = ev => {
@@ -538,12 +580,15 @@
       const dataUrl = await compressImage(file);
       const now = new Date();
       const pad = n => String(n).padStart(2, '0');
-      const ts = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const tsStr = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
       session.data[itemId].photoDataUrl = dataUrl;
-      session.data[itemId].capturedAt = ts;
+      session.data[itemId].capturedAt = tsStr;
+      session.data[itemId].capturedTs = now.getTime();
+      session.data[itemId].by = getOperator();
       saveSession();
       renderCapture();
       updateControlCounts();
+      updateAutoJsonName();
 
       if (autoGallery) {
         const safeName = `${session.date}_${meta.unit.replace(/\s+/g,'_')}_${meta.label.replace(/\s+/g,'_')}.jpg`;
@@ -685,7 +730,7 @@
     }
   }
 
-  function handleImageDoubleTap(e) {
+  function handleImageDoubleTap() {
     const now = Date.now();
     if (now - lastTapTime < 340) {
       zoomStep = (zoomStep + 1) % ZOOM_LEVELS.length;
@@ -739,14 +784,15 @@
     const m = list[viewerIndex];
     const d = session.data[m.id];
     document.getElementById('viewerUnitName').textContent = m.unit;
-    document.getElementById('viewerDetailName').textContent = m.label + (d.capturedAt ? `  •  ${d.capturedAt}` : '');
+    const byTxt = d.by ? `  •  ${d.by}` : '';
+    document.getElementById('viewerDetailName').textContent = m.label + (d.capturedAt ? `  •  ${d.capturedAt}` : '') + byTxt;
     document.getElementById('viewerCounter').textContent = `${viewerIndex + 1} / ${list.length}`;
     document.getElementById('prevBtn').disabled = viewerIndex === 0;
     document.getElementById('nextBtn').disabled = viewerIndex === list.length - 1;
 
     document.getElementById('viewerPhotoSlot').innerHTML = d.photoDataUrl
       ? `
-        <div class="zoom-frame" onclick="handleImageDoubleTap(event)">
+        <div class="zoom-frame" onclick="handleImageDoubleTap()">
           <button type="button" class="zoom-badge" id="zoomResetBtn" onclick="event.stopPropagation(); resetZoom();">انقر مرتين للتكبير</button>
           <img id="viewerZoomImg" class="viewer-img" src="${d.photoDataUrl}" alt="${m.label}" />
         </div>
@@ -768,6 +814,117 @@
     applyZoom();
   }
 
+  function detectScopeTag() {
+    const captured = ALL_ITEMS.filter(m => !!session.data[m.id].photoDataUrl);
+    if (!captured.length) return 'EMPTY';
+    const unitNums = captured.filter(m => m.kind === 'unit').map(m => m.unitNum);
+    const parts = [];
+    if (unitNums.length) {
+      const minU = Math.min(...unitNums);
+      const maxU = Math.max(...unitNums);
+      const pMin = `GT${String(minU).padStart(2, '0')}`;
+      const pMax = `GT${String(maxU).padStart(2, '0')}`;
+      parts.push(minU === maxU ? pMin : `${pMin}-${pMax}`);
+    }
+    if (captured.some(m => m.kind === 'key')) parts.push('Keys');
+    if (captured.some(m => m.kind === 'vanadium')) parts.push('Vanadium');
+    return parts.join('_') || 'PART';
+  }
+
+  function getAutoJsonFileName() {
+    const scope = detectScopeTag();
+    const op = (getOperator() || 'OP').replace(/[^a-zA-Z0-9_-]/g, '');
+    return `Midnight_${session.date}_${getTimeTag()}_${scope}_${op || 'OP'}.json`;
+  }
+
+  function updateAutoJsonName() {
+    const el = document.getElementById('autoJsonName');
+    if (el) el.textContent = `اسم الملف التلقائي: ${getAutoJsonFileName()}`;
+  }
+
+  async function exportSessionJson() {
+    const fileName = getAutoJsonFileName();
+    const payload = {
+      app: 'Midnight_meters_v5',
+      date: session.date,
+      exportedAt: new Date().toISOString(),
+      operator: getOperator(),
+      scope: detectScopeTag(),
+      data: session.data
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const file = new File([blob], fileName, { type: 'application/json' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: fileName });
+        document.getElementById('mergeStatus').textContent = `تمت مشاركة ${fileName}`;
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    document.getElementById('mergeStatus').textContent = `تم تنزيل ${fileName}`;
+  }
+
+  function importAndMergeJson(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const askConflict = document.getElementById('askOnConflictChk').checked;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const incoming = JSON.parse(ev.target.result);
+        const incData = incoming && incoming.data ? incoming.data : null;
+        if (!incData) { alert('ملف JSON غير صالح.'); return; }
+
+        let added = 0, updated = 0, skipped = 0;
+        ALL_ITEMS.forEach(m => {
+          const src = incData[m.id];
+          if (!src || (!src.photoDataUrl && !src.reading)) return;
+          const cur = session.data[m.id];
+          const curHas = !!(cur.photoDataUrl || cur.reading);
+
+          if (!curHas) {
+            session.data[m.id] = { ...cur, ...src };
+            added++;
+          } else {
+            const srcTs = src.capturedTs || 0;
+            const curTs = cur.capturedTs || 0;
+            let takeSrc = srcTs > curTs;
+            if (askConflict) {
+              takeSrc = confirm(`تعارض في ${m.unit} - ${m.label}\nالحالي: ${cur.capturedAt || 'بدون وقت'} (${cur.by || '-'})\nالقادم: ${src.capturedAt || 'بدون وقت'} (${src.by || '-'})\nموافق = استبدال بالقادم، إلغاء = الإبقاء على الحالي`);
+            }
+            if (takeSrc) {
+              session.data[m.id] = { ...cur, ...src };
+              updated++;
+            } else {
+              skipped++;
+            }
+          }
+        });
+
+        saveSession();
+        updateControlCounts();
+        renderCapture();
+        renderExport();
+        if (activeCategory) renderViewer();
+        document.getElementById('mergeStatus').textContent =
+          `تم دمج (${file.name}): أُضيف ${added}، حُدّث ${updated}، بقي ${skipped}.`;
+      } catch (e) {
+        alert('تعذر قراءة ملف JSON.');
+      }
+      input.value = '';
+    };
+    reader.readAsText(file);
+  }
+
   function buildTxtContent() {
     const ordered = [
       ...getCategoryItems('units'),
@@ -776,13 +933,14 @@
     ];
     return ordered.map(m => {
       const d = session.data[m.id];
-      return `${m.unit};${m.label};${d.reading || ''};${d.capturedAt || ''}`;
+      return `${m.unit};${m.label};${d.reading || ''};${d.capturedAt || ''};${d.by || ''}`;
     }).join('\n');
   }
 
   function getExportFileName() { return `Midnight_${session.date}.txt`; }
 
   function renderExport() {
+    updateAutoJsonName();
     document.getElementById('exportFileName').textContent = `اسم الملف: ${getExportFileName()}`;
     document.getElementById('txtPreview').textContent = buildTxtContent();
   }
@@ -810,8 +968,10 @@
 
   function renderAll() {
     document.getElementById('sessionDate').textContent = session.date;
+    document.getElementById('operatorInput').value = getOperator();
     document.getElementById('apiKeyInput').value = getApiKey();
     updateGalleryBtn();
+    updateAutoJsonName();
     renderCapture();
     updateControlCounts();
   }
