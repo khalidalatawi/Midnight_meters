@@ -24,12 +24,13 @@
     .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
     .badge-ok { background: #dcfce7; color: #166534; }
     .badge-wait { background: #fef3c7; color: #92400e; }
-    .thumb { width: 100%; max-height: 190px; object-fit: contain; background: #0f172a; border-radius: 8px; margin: 8px 0; }
+    .thumb { width: 100%; max-height: 200px; object-fit: contain; background: #0f172a; border-radius: 8px; margin: 8px 0; }
     .auto-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-top: 8px; }
     .auto-num { font-size: 20px; font-weight: 800; color: #0f172a; direction: ltr; text-align: left; font-family: monospace; }
     .btn { width: 100%; border: none; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
     .btn-primary { background: #0284c7; color: #fff; }
     .btn-green { background: #16a34a; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
     .btn-outline { background: #fff; border: 1px solid #0284c7; color: #0284c7; }
     .preview-box { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; direction: ltr; text-align: left; max-height: 280px; overflow: auto; }
     .warn-text { color: #b45309; font-size: 12px; font-weight: 700; margin-top: 6px; }
@@ -37,7 +38,7 @@
     .hidden { display: none; }
     label.cam-label { display: block; text-align: center; background: #0284c7; color: #fff; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 8px; }
     input.cam-input { display: none; }
-    input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 17px; margin-top: 6px; direction: ltr; text-align: left; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 16px; margin-top: 6px; direction: ltr; text-align: left; }
   </style>
 </head>
 <body>
@@ -55,6 +56,14 @@
 
 <div class="container">
   <section id="secCapture">
+    <div class="card">
+      <div class="title">مفتاح Gemini AI (يُحفظ على جوالك فقط)</div>
+      <div class="meta">أفضل دقة لعدادات المحطة والشاشات المقطّعة. يُقرأ تلقائياً بعد كل صورة.</div>
+      <input type="password" id="apiKeyInput" placeholder="ألصق مفتاح Gemini API هنا" oninput="saveApiKey(this.value)" />
+      <button class="btn btn-dark" onclick="extractAllWithAI()">استخراج كل الصور المصوّرة بالـ AI</button>
+      <div id="aiBatchStatus" class="meta" style="margin-top:6px; font-weight:700;"></div>
+    </div>
+
     <div class="progress" id="captureProgress"></div>
     <div id="captureList"></div>
     <button class="btn btn-primary" onclick="switchTab('review')">الانتقال إلى المراجعة</button>
@@ -78,7 +87,8 @@
 </div>
 
 <script>
-  const STORAGE_KEY = 'MIDNIGHT_METER_WEB_V2';
+  const STORAGE_KEY = 'MIDNIGHT_METER_WEB_V3';
+  const API_KEY_STORAGE = 'MIDNIGHT_GEMINI_API_KEY';
 
   const DEFAULT_METERS = [
     { id: 'UNIT_01_MW', name: 'إنتاج الوحدة 1', unit: 'MWh', prev: 1200 },
@@ -105,6 +115,14 @@
         status: 'pending'
       }))
     };
+  }
+
+  function getApiKey() {
+    try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
+  }
+
+  function saveApiKey(val) {
+    try { localStorage.setItem(API_KEY_STORAGE, (val || '').trim()); } catch (e) {}
   }
 
   let session = loadSession();
@@ -147,7 +165,7 @@
     if (tab === 'capture') renderCapture();
   }
 
-  function compressImage(file, maxWidth = 1024, quality = 0.75) {
+  function compressImage(file, maxWidth = 1280, quality = 0.8) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = ev => {
@@ -173,16 +191,115 @@
     });
   }
 
-  async function autoExtractDigits(dataUrl) {
+  async function extractWithGemini(dataUrl, apiKey) {
+    const match = dataUrl.match(/^data:(image\/\w+);base64,(.+)$/);
+    if (!match) throw new Error('صيغة صورة غير مدعومة');
+    const mimeType = match[1];
+    const base64Data = match[2];
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const body = {
+      contents: [{
+        parts: [
+          {
+            text: 'Extract ONLY the main meter reading number shown on this industrial meter screen (including decimal point if present, ignoring unit letters like L, MWh, HART, tags, or labels). Return only the number with no extra words.'
+          },
+          {
+            inline_data: { mime_type: mimeType, data: base64Data }
+          }
+        ]
+      }]
+    };
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
+    }
+
+    const json = await res.json();
+    const rawText = (
+      json?.candidates?.[0]?.content?.parts
+        ?.map(p => p.text || '')
+        .join(' ') || ''
+    ).trim();
+
+    const numMatch = rawText.match(/\d+(?:[.,]\d+)?/);
+    return numMatch ? numMatch[0].replace(',', '.') : '';
+  }
+
+  async function extractWithTesseractFallback(dataUrl) {
     if (!window.Tesseract) return '';
     const result = await window.Tesseract.recognize(dataUrl, 'eng', {
       tessedit_char_whitelist: '0123456789.'
     });
-    const text = (result && result.data && result.data.text) || '';
+    const text = (result?.data?.text) || '';
     const matches = text.match(/\d+(?:\.\d+)?/g);
     if (!matches || !matches.length) return '';
     matches.sort((a, b) => b.length - a.length);
     return matches[0];
+  }
+
+  async function runExtractionForItem(index) {
+    const item = session.items[index];
+    if (!item || !item.photoDataUrl) return;
+
+    const apiKey = getApiKey();
+    item.ocrStatus = apiKey ? 'جاري القراءة بالـ Gemini AI...' : 'لا يوجد مفتاح AI — تجربة القراءة المحلية...';
+    saveSession();
+    renderCapture();
+
+    try {
+      let num = '';
+      if (apiKey) {
+        num = await extractWithGemini(item.photoDataUrl, apiKey);
+        if (num) {
+          item.reading = num;
+          item.ocrStatus = 'تم الاستخراج بـ Gemini AI — لو فيه خطأ أعد التصوير';
+          item.status = 'verified';
+        } else {
+          item.ocrStatus = 'الـ AI لم يلتقط رقماً واضحاً — أعد التصوير';
+        }
+      } else {
+        num = await extractWithTesseractFallback(item.photoDataUrl);
+        if (num) {
+          item.reading = num;
+          item.ocrStatus = 'تم الاستخراج محلياً (احتياطي) — أضف مفتاح AI لدقة أعلى';
+          item.status = 'captured';
+        } else {
+          item.ocrStatus = 'أضف مفتاح Gemini AI أو أعد التصوير';
+        }
+      }
+    } catch (err) {
+      item.ocrStatus = `تعذر AI (${err.message || 'تحقق من المفتاح/النت'})`;
+    }
+
+    saveSession();
+    renderCapture();
+  }
+
+  async function extractAllWithAI() {
+    const status = document.getElementById('aiBatchStatus');
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      status.textContent = 'ألصق مفتاح Gemini API أولاً.';
+      return;
+    }
+    const targets = session.items.map((it, i) => ({ it, i })).filter(x => !!x.it.photoDataUrl);
+    if (!targets.length) {
+      status.textContent = 'صوّر عداداً واحداً على الأقل أولاً.';
+      return;
+    }
+    status.textContent = `جاري استخراج ${targets.length} صورة...`;
+    for (const t of targets) {
+      await runExtractionForItem(t.i);
+    }
+    status.textContent = 'اكتمل الاستخراج بالـ AI.';
   }
 
   async function handlePhotoSelected(index, input) {
@@ -196,26 +313,10 @@
       const pad = n => String(n).padStart(2, '0');
       item.photoDataUrl = dataUrl;
       item.capturedAt = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-      item.ocrStatus = 'جاري قراءة الرقم تلقائياً...';
       item.status = 'captured';
       saveSession();
       renderCapture();
-
-      try {
-        const num = await autoExtractDigits(dataUrl);
-        if (num) {
-          item.reading = num;
-          item.ocrStatus = 'تم الاستخراج تلقائياً — إذا فيه خطأ أعد التصوير';
-          item.status = 'verified';
-        } else {
-          item.ocrStatus = 'لم يلتقط رقماً واضحاً — أعد التصوير';
-        }
-      } catch (ocrErr) {
-        item.ocrStatus = 'تعذر القراءة (قد يكون بدون نت لتحميل المحرك أول مرة)';
-      }
-
-      saveSession();
-      renderCapture();
+      await runExtractionForItem(index);
     } catch (e) {
       alert('تعذر حفظ الصورة، حاول مرة أخرى.');
     }
@@ -251,6 +352,7 @@
           ${item.photoDataUrl ? 'إعادة تصوير (لو الرقم غلط)' : 'تصوير العداد'}
           <input class="cam-input" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(${idx}, this)" />
         </label>
+        ${item.photoDataUrl ? `<button class="btn btn-outline" onclick="runExtractionForItem(${idx})">إعادة قراءة هذه الصورة بالـ AI</button>` : ''}
       `;
       wrap.appendChild(div);
     });
@@ -341,6 +443,7 @@
 
   function renderAll() {
     document.getElementById('sessionDate').textContent = session.date;
+    document.getElementById('apiKeyInput').value = getApiKey();
     renderCapture();
   }
 
