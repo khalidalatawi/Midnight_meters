@@ -4,79 +4,181 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Midnight Meter Capture</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
-    header { background: #0f172a; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
-    header h1 { margin: 0; font-size: 16px; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 50px; }
+    header { background: #0f172a; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 20; gap: 8px; }
+    header h1 { margin: 0; font-size: 14px; }
     .btn-sm { background: #334155; color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
-    .tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 50px; z-index: 9; }
-    .tab { flex: 1; text-align: center; padding: 10px 6px; border-radius: 8px; font-weight: 700; font-size: 14px; border: none; background: transparent; color: #334155; cursor: pointer; }
+    .tabs { display: flex; background: #e2e8f0; padding: 6px; gap: 6px; position: sticky; top: 46px; z-index: 19; }
+    .tab { flex: 1; text-align: center; padding: 10px 4px; border-radius: 8px; font-weight: 700; font-size: 13px; border: none; background: transparent; color: #334155; cursor: pointer; }
     .tab.active { background: #fff; color: #0284c7; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .container { padding: 12px; max-width: 720px; margin: 0 auto; }
-    .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid #cbd5e1; }
-    .card.warn { border-color: #d97706; background: #fffbeb; }
-    .card.done { border-right: 4px solid #16a34a; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .title { font-weight: 700; font-size: 15px; }
-    .meta { font-size: 12px; color: #64748b; }
-    .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
-    .badge-ok { background: #dcfce7; color: #166534; }
-    .badge-wait { background: #fef3c7; color: #92400e; }
-    .thumb { width: 100%; max-height: 200px; object-fit: contain; background: #0f172a; border-radius: 8px; margin: 8px 0; }
-    .auto-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-top: 8px; }
-    .auto-num { font-size: 20px; font-weight: 800; color: #0f172a; direction: ltr; text-align: left; font-family: monospace; }
-    .btn { width: 100%; border: none; border-radius: 8px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+    .container { padding: 12px; max-width: 780px; margin: 0 auto; }
+
+    /* Main & Sub Group Buttons */
+    .group-btn {
+      width: 100%; background: #0f172a; color: #fff; border: none; border-radius: 10px;
+      padding: 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 15px; font-weight: 800; cursor: pointer; text-align: right;
+    }
+    .group-btn.done { background: #16a34a; color: #fff; }
+    .group-btn.sub { background: #334155; font-size: 14px; padding: 11px 14px; margin-top: 6px; }
+    .group-btn.sub.done { background: #16a34a; color: #fff; }
+    .group-body { padding: 2px 4px 10px 4px; margin-bottom: 6px; }
+    .group-body.hidden { display: none; }
+    .cnt-txt { font-size: 12px; opacity: 0.9; font-weight: 700; }
+
+    /* Clean Sub-Action Buttons */
+    .sub-action-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    label.cam-btn {
+      flex: 1; display: block; text-align: center; background: #0284c7; color: #fff;
+      padding: 11px 12px; border-radius: 9px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    label.cam-btn.done { background: #16a34a; }
+    input.cam-input { display: none; }
+    .backup-mini {
+      background: #e2e8f0; color: #0f172a; border: none; border-radius: 9px;
+      padding: 11px 10px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .thumb { width: 100%; max-height: 220px; object-fit: contain; background: #0f172a; border-radius: 8px; margin-top: 6px; }
+
+    /* Control 3 Main Buttons */
+    .ctrl-menu { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
+    .ctrl-big-btn {
+      background: #0f172a; color: #fff; border: none; border-radius: 12px;
+      padding: 16px; font-size: 16px; font-weight: 800; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .ctrl-big-btn.active { background: #0284c7; }
+    .ctrl-sub { font-size: 12px; font-weight: 400; opacity: 0.9; }
+
+    /* Viewer */
+    .viewer-card { background: #fff; border: 2px solid #0284c7; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .unit-big { font-size: 26px; font-weight: 900; color: #0f172a; direction: ltr; text-align: center; line-height: 1.2; }
+    .detail-small { font-size: 14px; font-weight: 600; color: #475569; direction: ltr; text-align: center; margin-top: 4px; }
+    .counter-small { font-size: 12px; color: #64748b; text-align: center; margin-top: 2px; margin-bottom: 8px; }
+
+    .zoom-frame {
+      position: relative; width: 100%; height: 340px; overflow: hidden;
+      background: #0f172a; border-radius: 10px; touch-action: manipulation;
+    }
+    .viewer-img {
+      width: 100%; height: 100%; object-fit: contain;
+      transform-origin: center center; transition: transform 0.2s ease-out;
+      user-select: none; -webkit-user-select: none;
+    }
+    .zoom-badge {
+      position: absolute; top: 8px; left: 8px; background: rgba(15, 23, 42, 0.8);
+      color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 99px;
+      padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; z-index: 3;
+    }
+    .empty-photo {
+      height: 220px; background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px;
+    }
+
+    .nav-bar { display: flex; gap: 8px; margin-top: 8px; margin-bottom: 10px; }
+    .nav-btn {
+      flex: 1; background: #0f172a; color: #fff; border: none; border-radius: 9px;
+      padding: 13px; font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .nav-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 10px; border: 1px solid #94a3b8; border-radius: 8px;
+      font-size: 16px; margin-top: 6px; direction: ltr; text-align: left;
+    }
+    .btn { width: 100%; border: none; border-radius: 8px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
     .btn-primary { background: #0284c7; color: #fff; }
     .btn-green { background: #16a34a; color: #fff; }
-    .btn-dark { background: #0f172a; color: #fff; }
     .btn-outline { background: #fff; border: 1px solid #0284c7; color: #0284c7; }
-    .preview-box { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; direction: ltr; text-align: left; max-height: 280px; overflow: auto; }
-    .warn-text { color: #b45309; font-size: 12px; font-weight: 700; margin-top: 6px; }
-    .progress { font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    .preview-box {
+      background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px;
+      font-family: monospace; font-size: 12px; white-space: pre-wrap; direction: ltr; text-align: left;
+      max-height: 320px; overflow: auto;
+    }
+    .progress { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
     .hidden { display: none; }
-    label.cam-label { display: block; text-align: center; background: #0284c7; color: #fff; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 8px; }
-    input.cam-input { display: none; }
-    input[type="text"], input[type="password"] { width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 16px; margin-top: 6px; direction: ltr; text-align: left; }
+    .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid #cbd5e1; }
+    .inline-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .inline-actions > * { flex: 1 1 45%; margin-top: 0 !important; }
+    .toggle-pill { font-size: 12px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 99px; padding: 5px 10px; font-weight: 700; cursor: pointer; }
+    .toggle-pill.on { background: #dcfce7; color: #166534; }
+    .meta { font-size: 11px; color: #64748b; }
   </style>
 </head>
 <body>
 
 <header>
   <h1>Midnight Reading (<span id="sessionDate"></span>)</h1>
-  <button class="btn-sm" onclick="resetSession()">جلسة جديدة</button>
+  <div style="display:flex; gap:6px;">
+    <button class="toggle-pill on" id="autoSaveGalleryBtn" onclick="toggleAutoGallery()">نسخة الاستوديو: تشغيل</button>
+    <button class="btn-sm" onclick="resetSession()">جلسة جديدة</button>
+  </div>
 </header>
 
 <div class="tabs">
   <button class="tab active" id="tabBtnCapture" onclick="switchTab('capture')">1. التصوير</button>
-  <button class="tab" id="tabBtnReview" onclick="switchTab('review')">2. المراجعة</button>
+  <button class="tab" id="tabBtnControl" onclick="switchTab('control')">2. الكنترول</button>
   <button class="tab" id="tabBtnExport" onclick="switchTab('export')">3. التصدير</button>
 </div>
 
 <div class="container">
+  <!-- 1. CAPTURE -->
   <section id="secCapture">
-    <div class="card">
-      <div class="title">مفتاح Gemini AI (يُحفظ على جوالك فقط)</div>
-      <div class="meta">أفضل دقة لعدادات المحطة والشاشات المقطّعة. يُقرأ تلقائياً بعد كل صورة.</div>
-      <input type="password" id="apiKeyInput" placeholder="ألصق مفتاح Gemini API هنا" oninput="saveApiKey(this.value)" />
-      <button class="btn btn-dark" onclick="extractAllWithAI()">استخراج كل الصور المصوّرة بالـ AI</button>
-      <div id="aiBatchStatus" class="meta" style="margin-top:6px; font-weight:700;"></div>
+    <div class="progress">
+      <span id="captureProgress">0 / 0</span>
+      <button class="btn-sm" onclick="closeAllGroups()">إغلاق الكل</button>
     </div>
-
-    <div class="progress" id="captureProgress"></div>
-    <div id="captureList"></div>
-    <button class="btn btn-primary" onclick="switchTab('review')">الانتقال إلى المراجعة</button>
+    <div id="groupsContainer"></div>
+    <button class="btn btn-primary" onclick="switchTab('control')">الانتقال إلى الكنترول</button>
   </section>
 
-  <section id="secReview" class="hidden">
-    <div id="reviewList"></div>
+  <!-- 2. CONTROL -->
+  <section id="secControl" class="hidden">
+    <div class="ctrl-menu">
+      <button class="ctrl-big-btn" id="btnUnits" onclick="openViewer('units')">
+        <span>الوحدات (GT01 ← GT17: Distillate - Crud - Aux)</span>
+        <span class="ctrl-sub" id="cntUnits">0</span>
+      </button>
+      <button class="ctrl-big-btn" id="btnKeys" onclick="openViewer('keys')">
+        <span>Keys (K3 - K11 - K29 - K31)</span>
+        <span class="ctrl-sub" id="cntKeys">0</span>
+      </button>
+      <button class="ctrl-big-btn" id="btnVanadium" onclick="openViewer('vanadium')">
+        <span>الفاناديوم (Vanadium)</span>
+        <span class="ctrl-sub" id="cntVanadium">0</span>
+      </button>
+    </div>
+
+    <div id="viewerBox" class="viewer-card hidden">
+      <div class="unit-big" id="viewerUnitName"></div>
+      <div class="detail-small" id="viewerDetailName"></div>
+      <div class="counter-small" id="viewerCounter"></div>
+
+      <div id="viewerPhotoSlot"></div>
+
+      <div class="nav-bar">
+        <button class="nav-btn" id="prevBtn" onclick="stepViewer(-1)">▶ السابق</button>
+        <button class="nav-btn" id="nextBtn" onclick="stepViewer(1)">التالي ◀</button>
+      </div>
+
+      <div id="viewerControlsSlot"></div>
+      <button class="btn btn-outline" onclick="closeViewer()">إغلاق النموذج</button>
+    </div>
+
+    <div class="card">
+      <div class="title" style="font-weight:700;">مفتاح Gemini AI (اختياري)</div>
+      <input type="password" id="apiKeyInput" placeholder="ألصق مفتاح Gemini API (اختياري)" oninput="saveApiKey(this.value)" />
+    </div>
+
     <button class="btn btn-primary" onclick="switchTab('export')">الانتقال إلى التصدير</button>
   </section>
 
+  <!-- 3. EXPORT -->
   <section id="secExport" class="hidden">
     <div class="card">
-      <div class="title">معاينة ملف القراءات النصي</div>
+      <div class="title" style="font-weight:700;">معاينة ملف القراءات النصي</div>
       <div class="meta" id="exportFileName" style="margin-bottom:8px;"></div>
       <div class="preview-box" id="txtPreview"></div>
       <button class="btn btn-green" onclick="shareOrDownloadTxt()">إرسال / حفظ في Google Drive</button>
@@ -87,15 +189,204 @@
 </div>
 
 <script>
-  const STORAGE_KEY = 'MIDNIGHT_METER_WEB_V3';
+  const STORAGE_KEY = 'MIDNIGHT_METER_ORGANIZED_V4';
   const API_KEY_STORAGE = 'MIDNIGHT_GEMINI_API_KEY';
+  const AUTO_GALLERY_KEY = 'MIDNIGHT_AUTO_GALLERY';
 
-  const DEFAULT_METERS = [
-    { id: 'UNIT_01_MW', name: 'إنتاج الوحدة 1', unit: 'MWh', prev: 1200 },
-    { id: 'UNIT_02_MW', name: 'إنتاج الوحدة 2', unit: 'MWh', prev: 1150 },
-    { id: 'SWG_FEEDER_1', name: 'مغذي السويتش جير 1', unit: 'MWh', prev: 820 },
-    { id: 'FUEL_TANK_1', name: 'خزان الوقود 1', unit: 'L', prev: 45000 }
+  const TYPE_ORDER = {
+    'Distillate Flowmeter': 1,
+    'Crud Flowmeter': 2,
+    'Auxiliary': 3,
+    'Generation': 4,
+    'Vanadium': 5,
+    'Switch Gear': 6
+  };
+
+  const STRUCTURE = [
+    {
+      group: 'GT01',
+      items: [
+        { id: 'GT01_GEN', label: 'Generation', unit: 'GT01', unitNum: 1, type: 'Generation', kind: 'unit' },
+        { id: 'GT01_AUX', label: 'Auxiliary', unit: 'GT01', unitNum: 1, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT01_DIST', label: 'Distillate Flowmeter', unit: 'GT01', unitNum: 1, type: 'Distillate Flowmeter', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'GT02',
+      items: [
+        { id: 'GT02_GEN', label: 'Generation', unit: 'GT02', unitNum: 2, type: 'Generation', kind: 'unit' },
+        { id: 'GT02_AUX', label: 'Auxiliary', unit: 'GT02', unitNum: 2, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT02_DIST', label: 'Distillate Flowmeter', unit: 'GT02', unitNum: 2, type: 'Distillate Flowmeter', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'OLD SWITCH GEAR',
+      items: [
+        { id: 'OLDSWG_K3', label: 'K3', unit: 'OLD SWITCH GEAR', keyOrder: 1, type: 'Switch Gear', kind: 'key' },
+        { id: 'OLDSWG_K11', label: 'K11', unit: 'OLD SWITCH GEAR', keyOrder: 2, type: 'Switch Gear', kind: 'key' }
+      ]
+    },
+    {
+      group: 'GT04',
+      items: [
+        { id: 'GT04_GEN', label: 'Generation', unit: 'GT04', unitNum: 4, type: 'Generation', kind: 'unit' },
+        { id: 'GT04_AUX', label: 'Auxiliary', unit: 'GT04', unitNum: 4, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT04_DIST', label: 'Distillate Flowmeter', unit: 'GT04', unitNum: 4, type: 'Distillate Flowmeter', kind: 'unit' },
+        { id: 'GT04_CRUD', label: 'Crud Flowmeter', unit: 'GT04', unitNum: 4, type: 'Crud Flowmeter', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'GT05',
+      items: [
+        { id: 'GT05_GEN', label: 'Generation', unit: 'GT05', unitNum: 5, type: 'Generation', kind: 'unit' },
+        { id: 'GT05_AUX', label: 'Auxiliary', unit: 'GT05', unitNum: 5, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT05_DIST', label: 'Distillate Flowmeter', unit: 'GT05', unitNum: 5, type: 'Distillate Flowmeter', kind: 'unit' },
+        { id: 'GT05_CRUD', label: 'Crud Flowmeter', unit: 'GT05', unitNum: 5, type: 'Crud Flowmeter', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'GT06',
+      items: [
+        { id: 'GT06_GEN', label: 'Generation', unit: 'GT06', unitNum: 6, type: 'Generation', kind: 'unit' },
+        { id: 'GT06_AUX', label: 'Auxiliary', unit: 'GT06', unitNum: 6, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT06_DIST', label: 'Distillate Flowmeter', unit: 'GT06', unitNum: 6, type: 'Distillate Flowmeter', kind: 'unit' },
+        { id: 'GT06_CRUD', label: 'Crud Flowmeter', unit: 'GT06', unitNum: 6, type: 'Crud Flowmeter', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'SWITCH GEAR 6',
+      items: [
+        { id: 'SWG6_K29', label: 'K29', unit: 'SWITCH GEAR 6', keyOrder: 3, type: 'Switch Gear', kind: 'key' },
+        { id: 'SWG6_K31', label: 'K31', unit: 'SWITCH GEAR 6', keyOrder: 4, type: 'Switch Gear', kind: 'key' }
+      ]
+    },
+    {
+      group: 'GT07',
+      items: [
+        { id: 'GT07_AUX', label: 'Auxiliary', unit: 'GT07', unitNum: 7, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT07_DIST', label: 'Distillate Flowmeter', unit: 'GT07', unitNum: 7, type: 'Distillate Flowmeter', kind: 'unit' },
+        { id: 'GT07_CRUD', label: 'Crud Flowmeter', unit: 'GT07', unitNum: 7, type: 'Crud Flowmeter', kind: 'unit' },
+        { id: 'GT07_VAN', label: 'Vanadium', unit: 'GT07', unitNum: 7, type: 'Vanadium', kind: 'vanadium' }
+      ]
+    },
+    {
+      group: 'GT08',
+      items: [
+        { id: 'GT08_AUX', label: 'Auxiliary', unit: 'GT08', unitNum: 8, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT08_DIST', label: 'Distillate Flowmeter', unit: 'GT08', unitNum: 8, type: 'Distillate Flowmeter', kind: 'unit' },
+        { id: 'GT08_CRUD', label: 'Crud Flowmeter', unit: 'GT08', unitNum: 8, type: 'Crud Flowmeter', kind: 'unit' },
+        { id: 'GT08_VAN', label: 'Vanadium', unit: 'GT08', unitNum: 8, type: 'Vanadium', kind: 'vanadium' }
+      ]
+    },
+    {
+      group: 'SWITCH GEAR 9-10-11',
+      items: [
+        { id: 'GT09_AUX', label: 'Auxiliary 9', unit: 'GT09', unitNum: 9, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT10_AUX', label: 'Auxiliary 10', unit: 'GT10', unitNum: 10, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT11_AUX', label: 'Auxiliary 11', unit: 'GT11', unitNum: 11, type: 'Auxiliary', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'FLOWMETERS 9-10-11',
+      subgroups: [
+        {
+          group: 'FLOWMETERS 9',
+          items: [
+            { id: 'GT09_DIST', label: 'Distillate Flowmeter', unit: 'GT09', unitNum: 9, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT09_CRUD', label: 'Crud Flowmeter', unit: 'GT09', unitNum: 9, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT09_VAN', label: 'Vanadium', unit: 'GT09', unitNum: 9, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        },
+        {
+          group: 'FLOWMETERS 10',
+          items: [
+            { id: 'GT10_DIST', label: 'Distillate Flowmeter', unit: 'GT10', unitNum: 10, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT10_CRUD', label: 'Crud Flowmeter', unit: 'GT10', unitNum: 10, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT10_VAN', label: 'Vanadium', unit: 'GT10', unitNum: 10, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        },
+        {
+          group: 'FLOWMETERS 11',
+          items: [
+            { id: 'GT11_DIST', label: 'Distillate Flowmeter', unit: 'GT11', unitNum: 11, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT11_CRUD', label: 'Crud Flowmeter', unit: 'GT11', unitNum: 11, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT11_VAN', label: 'Vanadium', unit: 'GT11', unitNum: 11, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        }
+      ]
+    },
+    {
+      group: 'SWITCH GEAR 12-13',
+      items: [
+        { id: 'GT12_AUX', label: 'Auxiliary 12', unit: 'GT12', unitNum: 12, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT13_AUX', label: 'Auxiliary 13', unit: 'GT13', unitNum: 13, type: 'Auxiliary', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'SWITCH GEAR 14-15',
+      items: [
+        { id: 'GT14_AUX', label: 'Auxiliary 14', unit: 'GT14', unitNum: 14, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT15_AUX', label: 'Auxiliary 15', unit: 'GT15', unitNum: 15, type: 'Auxiliary', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'SWITCH GEAR 16-17',
+      items: [
+        { id: 'GT16_AUX', label: 'Auxiliary 16', unit: 'GT16', unitNum: 16, type: 'Auxiliary', kind: 'unit' },
+        { id: 'GT17_AUX', label: 'Auxiliary 17', unit: 'GT17', unitNum: 17, type: 'Auxiliary', kind: 'unit' }
+      ]
+    },
+    {
+      group: 'FLOWMETERS 14-15',
+      subgroups: [
+        {
+          group: 'FLOWMETERS 14',
+          items: [
+            { id: 'GT14_DIST', label: 'Distillate Flowmeter', unit: 'GT14', unitNum: 14, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT14_CRUD', label: 'Crud Flowmeter', unit: 'GT14', unitNum: 14, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT14_VAN', label: 'Vanadium', unit: 'GT14', unitNum: 14, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        },
+        {
+          group: 'FLOWMETERS 15',
+          items: [
+            { id: 'GT15_DIST', label: 'Distillate Flowmeter', unit: 'GT15', unitNum: 15, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT15_CRUD', label: 'Crud Flowmeter', unit: 'GT15', unitNum: 15, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT15_VAN', label: 'Vanadium', unit: 'GT15', unitNum: 15, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        }
+      ]
+    },
+    {
+      group: 'FLOWMETERS 16-17',
+      subgroups: [
+        {
+          group: 'FLOWMETERS 16',
+          items: [
+            { id: 'GT16_DIST', label: 'Distillate Flowmeter', unit: 'GT16', unitNum: 16, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT16_CRUD', label: 'Crud Flowmeter', unit: 'GT16', unitNum: 16, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT16_VAN', label: 'Vanadium', unit: 'GT16', unitNum: 16, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        },
+        {
+          group: 'FLOWMETERS 17',
+          items: [
+            { id: 'GT17_DIST', label: 'Distillate Flowmeter', unit: 'GT17', unitNum: 17, type: 'Distillate Flowmeter', kind: 'unit' },
+            { id: 'GT17_CRUD', label: 'Crud Flowmeter', unit: 'GT17', unitNum: 17, type: 'Crud Flowmeter', kind: 'unit' },
+            { id: 'GT17_VAN', label: 'Vanadium', unit: 'GT17', unitNum: 17, type: 'Vanadium', kind: 'vanadium' }
+          ]
+        }
+      ]
+    }
   ];
+
+  const ALL_ITEMS = [];
+  STRUCTURE.forEach(g => {
+    if (g.items) g.items.forEach(it => ALL_ITEMS.push(it));
+    if (g.subgroups) g.subgroups.forEach(sg => sg.items.forEach(it => ALL_ITEMS.push(it)));
+  });
+
+  const ZOOM_LEVELS = [1, 1.75, 2.5, 3.5];
 
   function getToday() {
     const d = new Date();
@@ -104,68 +395,103 @@
   }
 
   function createFreshSession() {
-    return {
-      date: getToday(),
-      items: DEFAULT_METERS.map(m => ({
-        ...m,
-        photoDataUrl: '',
-        capturedAt: '',
-        reading: '',
-        ocrStatus: '',
-        status: 'pending'
-      }))
-    };
-  }
-
-  function getApiKey() {
-    try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
-  }
-
-  function saveApiKey(val) {
-    try { localStorage.setItem(API_KEY_STORAGE, (val || '').trim()); } catch (e) {}
+    const data = {};
+    ALL_ITEMS.forEach(m => { data[m.id] = { photoDataUrl: '', capturedAt: '', reading: '', aiStatus: '' }; });
+    return { date: getToday(), data };
   }
 
   let session = loadSession();
+  let openMainGroup = null;
+  let openSubGroup = null;
+  let autoGallery = localStorage.getItem(AUTO_GALLERY_KEY) !== 'off';
+  let activeCategory = null;
+  let viewerIndex = 0;
+  let zoomStep = 0;
+  let lastTapTime = 0;
 
   function loadSession() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.data) {
+          ALL_ITEMS.forEach(m => { if (!parsed.data[m.id]) parsed.data[m.id] = { photoDataUrl: '', capturedAt: '', reading: '', aiStatus: '' }; });
+          return parsed;
+        }
+      }
     } catch (e) {}
     return createFreshSession();
   }
 
   function saveSession() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    } catch (e) {
-      alert('الذاكرة المحلية ممتلئة بسبب الصور. صدّر الجلسة أو ابدأ جلسة جديدة.');
-    }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); }
+    catch (e) { alert('الذاكرة ممتلئة بسبب الصور. صدّر الجلسة أو ابدأ جلسة جديدة.'); }
+  }
+
+  function getApiKey() { try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; } }
+  function saveApiKey(val) { try { localStorage.setItem(API_KEY_STORAGE, (val || '').trim()); } catch (e) {} }
+
+  function toggleAutoGallery() {
+    autoGallery = !autoGallery;
+    localStorage.setItem(AUTO_GALLERY_KEY, autoGallery ? 'on' : 'off');
+    updateGalleryBtn();
+  }
+
+  function updateGalleryBtn() {
+    const btn = document.getElementById('autoSaveGalleryBtn');
+    btn.textContent = autoGallery ? 'نسخة الاستوديو: تشغيل' : 'نسخة الاستوديو: إيقاف';
+    btn.classList.toggle('on', autoGallery);
   }
 
   function resetSession() {
-    if (!confirm('مسح الجلسة الحالية وبدء جلسة جديدة؟')) return;
+    if (!confirm('مسح جميع الصور والقراءات الحالية وبدء جلسة جديدة؟')) return;
     localStorage.removeItem(STORAGE_KEY);
     session = createFreshSession();
+    openMainGroup = null;
+    openSubGroup = null;
+    activeCategory = null;
+    zoomStep = 0;
     renderAll();
     switchTab('capture');
   }
 
   function switchTab(tab) {
     document.getElementById('secCapture').classList.toggle('hidden', tab !== 'capture');
-    document.getElementById('secReview').classList.toggle('hidden', tab !== 'review');
+    document.getElementById('secControl').classList.toggle('hidden', tab !== 'control');
     document.getElementById('secExport').classList.toggle('hidden', tab !== 'export');
 
     document.getElementById('tabBtnCapture').classList.toggle('active', tab === 'capture');
-    document.getElementById('tabBtnReview').classList.toggle('active', tab === 'review');
+    document.getElementById('tabBtnControl').classList.toggle('active', tab === 'control');
     document.getElementById('tabBtnExport').classList.toggle('active', tab === 'export');
 
-    if (tab === 'export') renderExport();
-    if (tab === 'review') renderReview();
     if (tab === 'capture') renderCapture();
+    if (tab === 'control') updateControlCounts();
+    if (tab === 'export') renderExport();
   }
 
-  function compressImage(file, maxWidth = 1280, quality = 0.8) {
+  function toggleMainGroup(groupName) {
+    if (openMainGroup === groupName) {
+      openMainGroup = null;
+      openSubGroup = null;
+    } else {
+      openMainGroup = groupName;
+      openSubGroup = null;
+    }
+    renderCapture();
+  }
+
+  function toggleSubGroup(sgKey) {
+    openSubGroup = (openSubGroup === sgKey) ? null : sgKey;
+    renderCapture();
+  }
+
+  function closeAllGroups() {
+    openMainGroup = null;
+    openSubGroup = null;
+    renderCapture();
+  }
+
+  function compressImage(file, maxWidth = 1080, quality = 0.72) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = ev => {
@@ -173,14 +499,9 @@
         img.onload = () => {
           const canvas = document.createElement('canvas');
           let w = img.width, h = img.height;
-          if (w > maxWidth) {
-            h = Math.round(h * (maxWidth / w));
-            w = maxWidth;
-          }
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
+          if (w > maxWidth) { h = Math.round(h * (maxWidth / w)); w = maxWidth; }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           resolve(canvas.toDataURL('image/jpeg', quality));
         };
         img.onerror = reject;
@@ -191,215 +512,275 @@
     });
   }
 
-  async function extractWithGemini(dataUrl, apiKey) {
-    const match = dataUrl.match(/^data:(image\/\w+);base64,(.+)$/);
-    if (!match) throw new Error('صيغة صورة غير مدعومة');
-    const mimeType = match[1];
-    const base64Data = match[2];
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const body = {
-      contents: [{
-        parts: [
-          {
-            text: 'Extract ONLY the main meter reading number shown on this industrial meter screen (including decimal point if present, ignoring unit letters like L, MWh, HART, tags, or labels). Return only the number with no extra words.'
-          },
-          {
-            inline_data: { mime_type: mimeType, data: base64Data }
-          }
-        ]
-      }]
-    };
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
-    }
-
-    const json = await res.json();
-    const rawText = (
-      json?.candidates?.[0]?.content?.parts
-        ?.map(p => p.text || '')
-        .join(' ') || ''
-    ).trim();
-
-    const numMatch = rawText.match(/\d+(?:[.,]\d+)?/);
-    return numMatch ? numMatch[0].replace(',', '.') : '';
-  }
-
-  async function extractWithTesseractFallback(dataUrl) {
-    if (!window.Tesseract) return '';
-    const result = await window.Tesseract.recognize(dataUrl, 'eng', {
-      tessedit_char_whitelist: '0123456789.'
-    });
-    const text = (result?.data?.text) || '';
-    const matches = text.match(/\d+(?:\.\d+)?/g);
-    if (!matches || !matches.length) return '';
-    matches.sort((a, b) => b.length - a.length);
-    return matches[0];
-  }
-
-  async function runExtractionForItem(index) {
-    const item = session.items[index];
-    if (!item || !item.photoDataUrl) return;
-
-    const apiKey = getApiKey();
-    item.ocrStatus = apiKey ? 'جاري القراءة بالـ Gemini AI...' : 'لا يوجد مفتاح AI — تجربة القراءة المحلية...';
-    saveSession();
-    renderCapture();
-
+  async function saveBackupToGallery(dataUrl, fileName) {
     try {
-      let num = '';
-      if (apiKey) {
-        num = await extractWithGemini(item.photoDataUrl, apiKey);
-        if (num) {
-          item.reading = num;
-          item.ocrStatus = 'تم الاستخراج بـ Gemini AI — لو فيه خطأ أعد التصوير';
-          item.status = 'verified';
-        } else {
-          item.ocrStatus = 'الـ AI لم يلتقط رقماً واضحاً — أعد التصوير';
-        }
-      } else {
-        num = await extractWithTesseractFallback(item.photoDataUrl);
-        if (num) {
-          item.reading = num;
-          item.ocrStatus = 'تم الاستخراج محلياً (احتياطي) — أضف مفتاح AI لدقة أعلى';
-          item.status = 'captured';
-        } else {
-          item.ocrStatus = 'أضف مفتاح Gemini AI أو أعد التصوير';
-        }
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], fileName, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: fileName });
+        return;
       }
-    } catch (err) {
-      item.ocrStatus = `تعذر AI (${err.message || 'تحقق من المفتاح/النت'})`;
-    }
-
-    saveSession();
-    renderCapture();
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {}
   }
 
-  async function extractAllWithAI() {
-    const status = document.getElementById('aiBatchStatus');
-    const apiKey = getApiKey();
-    if (!apiKey) {
-      status.textContent = 'ألصق مفتاح Gemini API أولاً.';
-      return;
-    }
-    const targets = session.items.map((it, i) => ({ it, i })).filter(x => !!x.it.photoDataUrl);
-    if (!targets.length) {
-      status.textContent = 'صوّر عداداً واحداً على الأقل أولاً.';
-      return;
-    }
-    status.textContent = `جاري استخراج ${targets.length} صورة...`;
-    for (const t of targets) {
-      await runExtractionForItem(t.i);
-    }
-    status.textContent = 'اكتمل الاستخراج بالـ AI.';
-  }
-
-  async function handlePhotoSelected(index, input) {
+  async function handlePhotoSelected(itemId, input) {
     const file = input.files && input.files[0];
     if (!file) return;
-
-    const item = session.items[index];
+    const meta = ALL_ITEMS.find(m => m.id === itemId);
     try {
       const dataUrl = await compressImage(file);
       const now = new Date();
       const pad = n => String(n).padStart(2, '0');
-      item.photoDataUrl = dataUrl;
-      item.capturedAt = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-      item.status = 'captured';
+      const ts = `${session.date} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      session.data[itemId].photoDataUrl = dataUrl;
+      session.data[itemId].capturedAt = ts;
       saveSession();
       renderCapture();
-      await runExtractionForItem(index);
+      updateControlCounts();
+
+      if (autoGallery) {
+        const safeName = `${session.date}_${meta.unit.replace(/\s+/g,'_')}_${meta.label.replace(/\s+/g,'_')}.jpg`;
+        await saveBackupToGallery(dataUrl, safeName);
+      }
+      if (activeCategory) renderViewer();
     } catch (e) {
       alert('تعذر حفظ الصورة، حاول مرة أخرى.');
     }
   }
 
-  function renderCapture() {
-    const done = session.items.filter(i => !!i.photoDataUrl).length;
-    document.getElementById('captureProgress').textContent = `تم تصوير: ${done} من ${session.items.length} عداد`;
-    const wrap = document.getElementById('captureList');
-    wrap.innerHTML = '';
+  function countItems(list) {
+    return {
+      done: list.filter(it => !!session.data[it.id].photoDataUrl).length,
+      total: list.length
+    };
+  }
 
-    session.items.forEach((item, idx) => {
-      const div = document.createElement('div');
-      div.className = 'card' + (item.photoDataUrl ? ' done' : '');
-      div.innerHTML = `
-        <div class="row">
-          <div>
-            <div class="title">${item.id} — ${item.name}</div>
-            <div class="meta">الوحدة: ${item.unit} ${item.capturedAt ? ' | ' + item.capturedAt : ''}</div>
-          </div>
-          <span class="badge ${item.reading ? 'badge-ok' : 'badge-wait'}">
-            ${item.reading ? 'مقروء' : (item.photoDataUrl ? 'بانتظار القراءة' : 'لم يُصوّر')}
-          </span>
-        </div>
-        ${item.photoDataUrl ? `<img class="thumb" src="${item.photoDataUrl}" alt="${item.id}" />` : ''}
-        ${item.photoDataUrl ? `
-          <div class="auto-box">
-            <div class="meta">${item.ocrStatus || 'الرقم المستخرج:'}</div>
-            <div class="auto-num">${item.reading || '---'}</div>
-          </div>
-        ` : ''}
-        <label class="cam-label">
-          ${item.photoDataUrl ? 'إعادة تصوير (لو الرقم غلط)' : 'تصوير العداد'}
-          <input class="cam-input" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(${idx}, this)" />
+  function renderSubItemButton(it) {
+    const d = session.data[it.id];
+    const hasPhoto = !!d.photoDataUrl;
+    const fileName = `${session.date}_${it.id}.jpg`;
+    return `
+      <div class="sub-action-row">
+        <label class="cam-btn ${hasPhoto ? 'done' : ''}" style="direction:ltr;">
+          ${it.label}
+          <input class="cam-input" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected('${it.id}', this)" />
         </label>
-        ${item.photoDataUrl ? `<button class="btn btn-outline" onclick="runExtractionForItem(${idx})">إعادة قراءة هذه الصورة بالـ AI</button>` : ''}
+        ${hasPhoto ? `<button class="backup-mini" onclick="saveBackupToGallery('${d.photoDataUrl}', '${fileName}')">استوديو</button>` : ''}
+      </div>
+      ${hasPhoto ? `<img class="thumb" src="${d.photoDataUrl}" alt="${it.label}" />` : ''}
+    `;
+  }
+
+  function renderCapture() {
+    const { done, total } = countItems(ALL_ITEMS);
+    document.getElementById('captureProgress').textContent = `${done} / ${total}`;
+    const container = document.getElementById('groupsContainer');
+    container.innerHTML = '';
+
+    STRUCTURE.forEach(g => {
+      const groupItems = g.items ? g.items : g.subgroups.flatMap(sg => sg.items);
+      const c = countItems(groupItems);
+      const isOpen = (openMainGroup === g.group);
+      const isDone = c.done === c.total;
+
+      let bodyHtml = '';
+      if (g.items) {
+        bodyHtml = g.items.map(renderSubItemButton).join('');
+      } else if (g.subgroups) {
+        bodyHtml = g.subgroups.map(sg => {
+          const sgKey = `${g.group}__${sg.group}`;
+          const sgOpen = (openSubGroup === sgKey);
+          const sc = countItems(sg.items);
+          const sgDone = sc.done === sc.total;
+          return `
+            <button class="group-btn sub ${sgDone ? 'done' : ''}" onclick="toggleSubGroup('${sgKey}')">
+              <span style="direction:ltr;">${sg.group}</span>
+              <span class="cnt-txt">${sc.done}/${sc.total}</span>
+            </button>
+            <div class="group-body ${sgOpen ? '' : 'hidden'}">${sg.items.map(renderSubItemButton).join('')}</div>
+          `;
+        }).join('');
+      }
+
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `
+        <button class="group-btn ${isDone ? 'done' : ''}" onclick="toggleMainGroup('${g.group}')">
+          <span style="direction:ltr;">${g.group}</span>
+          <span class="cnt-txt">${c.done}/${c.total}</span>
+        </button>
+        <div class="group-body ${isOpen ? '' : 'hidden'}">${bodyHtml}</div>
       `;
-      wrap.appendChild(div);
+      container.appendChild(wrap);
     });
   }
 
-  function hasBigJump(item) {
-    const val = Number(item.reading);
-    if (!item.prev || item.reading === '' || Number.isNaN(val)) return false;
-    return Math.abs(val - item.prev) / item.prev > 0.25;
+  function getCategoryItems(cat) {
+    if (cat === 'units') {
+      return ALL_ITEMS
+        .filter(m => m.kind === 'unit')
+        .sort((a, b) => (a.unitNum - b.unitNum) || ((TYPE_ORDER[a.type] || 99) - (TYPE_ORDER[b.type] || 99)));
+    }
+    if (cat === 'keys') {
+      return ALL_ITEMS
+        .filter(m => m.kind === 'key')
+        .sort((a, b) => a.keyOrder - b.keyOrder);
+    }
+    if (cat === 'vanadium') {
+      return ALL_ITEMS
+        .filter(m => m.kind === 'vanadium')
+        .sort((a, b) => a.unitNum - b.unitNum);
+    }
+    return [];
   }
 
-  function updateReading(index, val) {
-    session.items[index].reading = val.trim();
-    session.items[index].status = val.trim() ? 'verified' : (session.items[index].photoDataUrl ? 'captured' : 'pending');
+  function updateControlCounts() {
+    const u = countItems(getCategoryItems('units'));
+    const k = countItems(getCategoryItems('keys'));
+    const v = countItems(getCategoryItems('vanadium'));
+    document.getElementById('cntUnits').textContent = `${u.done}/${u.total}`;
+    document.getElementById('cntKeys').textContent = `${k.done}/${k.total}`;
+    document.getElementById('cntVanadium').textContent = `${v.done}/${v.total}`;
+  }
+
+  function openViewer(cat) {
+    activeCategory = cat;
+    viewerIndex = 0;
+    zoomStep = 0;
+    document.getElementById('btnUnits').classList.toggle('active', cat === 'units');
+    document.getElementById('btnKeys').classList.toggle('active', cat === 'keys');
+    document.getElementById('btnVanadium').classList.toggle('active', cat === 'vanadium');
+    document.getElementById('viewerBox').classList.remove('hidden');
+    renderViewer();
+  }
+
+  function closeViewer() {
+    activeCategory = null;
+    zoomStep = 0;
+    document.getElementById('viewerBox').classList.add('hidden');
+    document.querySelectorAll('.ctrl-big-btn').forEach(b => b.classList.remove('active'));
+  }
+
+  function stepViewer(delta) {
+    const list = getCategoryItems(activeCategory);
+    if (!list.length) return;
+    viewerIndex = Math.max(0, Math.min(list.length - 1, viewerIndex + delta));
+    zoomStep = 0;
+    renderViewer();
+  }
+
+  function applyZoom() {
+    const img = document.getElementById('viewerZoomImg');
+    const badge = document.getElementById('zoomResetBtn');
+    const scale = ZOOM_LEVELS[zoomStep] || 1;
+    if (img) img.style.transform = `scale(${scale})`;
+    if (badge) {
+      badge.textContent = scale > 1 ? `تكبير ${scale}x (تصغير)` : 'انقر مرتين للتكبير';
+    }
+  }
+
+  function handleImageDoubleTap(e) {
+    const now = Date.now();
+    if (now - lastTapTime < 340) {
+      zoomStep = (zoomStep + 1) % ZOOM_LEVELS.length;
+      applyZoom();
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+    }
+  }
+
+  function resetZoom() {
+    zoomStep = 0;
+    applyZoom();
+  }
+
+  function updateReading(itemId, val) {
+    session.data[itemId].reading = val.trim();
     saveSession();
   }
 
-  function renderReview() {
-    const wrap = document.getElementById('reviewList');
-    wrap.innerHTML = '';
+  async function tryAIRead(itemId) {
+    const apiKey = getApiKey();
+    const d = session.data[itemId];
+    if (!apiKey) { alert('ألصق مفتاح Gemini API أولاً، أو اكتب القراءة يدوياً.'); return; }
+    if (!d.photoDataUrl) return;
+    d.aiStatus = 'جاري القراءة بالـ AI...';
+    saveSession(); renderViewer();
+    try {
+      const match = d.photoDataUrl.match(/^data:(image\/\w+);base64,(.+)$/);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const body = { contents: [{ parts: [
+        { text: 'Extract ONLY the main numeric meter reading shown on this industrial meter screen (with decimal point if present). No extra words.' },
+        { inline_data: { mime_type: match[1], data: match[2] } }
+      ]}] };
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const raw = (json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join(' ') || '').trim();
+      const numMatch = raw.match(/\d+(?:[.,]\d+)?/);
+      if (numMatch) { d.reading = numMatch[0].replace(',', '.'); d.aiStatus = 'تم الاستخراج بـ AI (راجعه)'; }
+      else { d.aiStatus = 'لم يلتقط رقماً — اكتب يدوياً'; }
+    } catch (e) { d.aiStatus = `تعذر AI (${e.message})`; }
+    saveSession(); renderViewer();
+  }
 
-    session.items.forEach((item, idx) => {
-      const jump = hasBigJump(item);
-      const div = document.createElement('div');
-      div.className = 'card' + (jump ? ' warn' : '');
-      div.innerHTML = `
-        <div class="title">${item.id} — ${item.name} (${item.unit})</div>
-        ${item.photoDataUrl ? `<img class="thumb" src="${item.photoDataUrl}" alt="${item.id}" />` : `<div class="meta" style="margin:6px 0;">لم يتم تصوير هذا العداد بعد.</div>`}
-        <input type="text" inputmode="decimal" value="${item.reading}" placeholder="الرقم التلقائي" oninput="updateReading(${idx}, this.value)" />
-        <div class="warn-text ${jump ? '' : 'hidden'}">فرق كبير عن السابق (${item.prev}) — راجع الصورة أو أعد تصويرها.</div>
-      `;
-      wrap.appendChild(div);
-    });
+  function renderViewer() {
+    const list = getCategoryItems(activeCategory);
+    if (!list.length) return;
+    if (viewerIndex >= list.length) viewerIndex = list.length - 1;
+
+    const m = list[viewerIndex];
+    const d = session.data[m.id];
+    document.getElementById('viewerUnitName').textContent = m.unit;
+    document.getElementById('viewerDetailName').textContent = m.label + (d.capturedAt ? `  •  ${d.capturedAt}` : '');
+    document.getElementById('viewerCounter').textContent = `${viewerIndex + 1} / ${list.length}`;
+    document.getElementById('prevBtn').disabled = viewerIndex === 0;
+    document.getElementById('nextBtn').disabled = viewerIndex === list.length - 1;
+
+    document.getElementById('viewerPhotoSlot').innerHTML = d.photoDataUrl
+      ? `
+        <div class="zoom-frame" onclick="handleImageDoubleTap(event)">
+          <button type="button" class="zoom-badge" id="zoomResetBtn" onclick="event.stopPropagation(); resetZoom();">انقر مرتين للتكبير</button>
+          <img id="viewerZoomImg" class="viewer-img" src="${d.photoDataUrl}" alt="${m.label}" />
+        </div>
+      `
+      : `<div class="empty-photo">لا توجد صورة لهذا البند</div>`;
+
+    document.getElementById('viewerControlsSlot').innerHTML = `
+      <input type="text" inputmode="decimal" value="${d.reading || ''}" placeholder="القراءة (يدوي أو AI)" oninput="updateReading('${m.id}', this.value)" />
+      <div class="inline-actions">
+        <label class="cam-btn ${d.photoDataUrl ? 'done' : ''}">
+          ${d.photoDataUrl ? 'إعادة تصوير' : 'تصوير الآن'}
+          <input class="cam-input" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected('${m.id}', this)" />
+        </label>
+        ${d.photoDataUrl ? `<button class="btn btn-outline" onclick="tryAIRead('${m.id}')">تجربة قراءة AI</button>` : ''}
+      </div>
+      ${d.aiStatus ? `<div class="meta" style="margin-top:6px;">${d.aiStatus}</div>` : ''}
+    `;
+
+    applyZoom();
   }
 
   function buildTxtContent() {
-    return session.items.map(item => {
-      const val = (item.reading || '').trim();
-      const ts = item.capturedAt || '';
-      const flag = item.status === 'verified' ? 'OK' : 'REVIEW';
-      return `${item.id};${val};${ts};${flag}`;
+    const ordered = [
+      ...getCategoryItems('units'),
+      ...getCategoryItems('keys'),
+      ...getCategoryItems('vanadium')
+    ];
+    return ordered.map(m => {
+      const d = session.data[m.id];
+      return `${m.unit};${m.label};${d.reading || ''};${d.capturedAt || ''}`;
     }).join('\n');
   }
 
-  function getExportFileName() {
-    return `Midnight_${session.date}.txt`;
-  }
+  function getExportFileName() { return `Midnight_${session.date}.txt`; }
 
   function renderExport() {
     document.getElementById('exportFileName').textContent = `اسم الملف: ${getExportFileName()}`;
@@ -412,39 +793,27 @@
     const status = document.getElementById('exportStatus');
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const file = new File([blob], fileName, { type: 'text/plain' });
-
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: fileName });
-        status.textContent = 'تم فتح المشاركة — اختر Google Drive.';
-        return;
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-      }
+      try { await navigator.share({ files: [file], title: fileName }); status.textContent = 'تم فتح المشاركة.'; return; }
+      catch (e) { if (e.name === 'AbortError') return; }
     }
-
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    a.href = URL.createObjectURL(blob); a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
     status.textContent = `تم تنزيل ${fileName}.`;
   }
 
   async function copyTxt() {
-    try {
-      await navigator.clipboard.writeText(buildTxtContent());
-      document.getElementById('exportStatus').textContent = 'تم نسخ النص.';
-    } catch (e) {
-      alert('تعذر النسخ التلقائي.');
-    }
+    try { await navigator.clipboard.writeText(buildTxtContent()); document.getElementById('exportStatus').textContent = 'تم نسخ النص.'; }
+    catch (e) { alert('تعذر النسخ التلقائي.'); }
   }
 
   function renderAll() {
     document.getElementById('sessionDate').textContent = session.date;
     document.getElementById('apiKeyInput').value = getApiKey();
+    updateGalleryBtn();
     renderCapture();
+    updateControlCounts();
   }
 
   renderAll();
